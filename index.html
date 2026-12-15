@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SUMMIT ASCENT — Responsif, Fullscreen &amp; Game Over</title>
+  <style>
+    :root {
+      --panel: rgba(10, 16, 30, 0.86);
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --ok: #34d399;
+      --water: #22d3ee;
+      --danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #070c18;
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(6px, 1.4vw, 12px);
+      gap: clamp(6px, 1vw, 8px);
+    }
+
+    .app.is-fs,
+    .stage:fullscreen {
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      gap: 0 !important;
+    }
+
+    .app.is-fs .hud,
+    .app.is-fs .help {
+      display: none;
+    }
+
+    .hud {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 7px 12px;
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: clamp(0.88rem, 1.4vw, 1.02rem);
+      letter-spacing: 0.4px;
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #34d399, #38bdf8);
+      color: #061018;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-size: clamp(0.74rem, 1.15vw, 0.84rem);
+      font-weight: 700;
+    }
+
+    .pill {
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .pill span { color: var(--accent); }
+    .pill.alt span { color: var(--gold); }
+    .pill.pos span { color: var(--ok); }
+    .pill.water span { color: var(--water); }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 9px;
+      font-size: clamp(0.75rem, 1.1vw, 0.84rem);
+      font-weight: 700;
+      transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #34d399, #38bdf8);
+      color: #061018;
+      border: none;
+      padding: 9px 18px;
+      font-size: 0.92rem;
+    }
+
+    .stage {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border-radius: clamp(12px, 2vw, 18px);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    canvas#climbCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .fs-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 6;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .app.is-fs .fs-hud,
+    .stage:fullscreen .fs-hud {
+      display: flex;
+    }
+
+    .fs-chip-row,
+    .fs-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .fs-chip {
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: rgba(10, 16, 30, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      font-size: clamp(0.74rem, 1.2vw, 0.84rem);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .fs-chip span { color: var(--accent); }
+    .fs-chip.alt span { color: var(--gold); }
+    .fs-chip.water span { color: var(--water); }
+    .fs-chip.pos span { color: var(--ok); }
+
+    /* Kontrol sentuh untuk layar kecil / touch device */
+    .touch-pad {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      z-index: 4;
+      display: none;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      .touch-pad {
+        display: flex;
+      }
+      .help {
+        display: none !important;
+      }
+    }
+
+    .touch-group {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .t-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(10, 16, 30, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(6px);
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text);
+      user-select: none;
+    }
+
+    .t-btn:active {
+      transform: scale(0.95);
+      background: rgba(56, 189, 248, 0.32);
+    }
+
+    .t-btn.jump {
+      width: 62px;
+      background: rgba(52, 211, 153, 0.24);
+      border-color: rgba(52, 211, 153, 0.5);
+    }
+
+    .t-btn.dash {
+      width: 56px;
+      font-size: 0.75rem;
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      display: grid;
+      place-items: center;
+      padding: 14px;
+      background: rgba(5, 10, 22, 0.68);
+      backdrop-filter: blur(4px);
+      text-align: center;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      max-width: 480px;
+      width: 100%;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(11, 18, 34, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(16px, 3vw, 24px) clamp(14px, 3vw, 22px);
+    }
+
+    .go-art {
+      width: 100%;
+      max-width: 280px;
+      height: clamp(86px, 16vh, 112px);
+      margin: 0 auto 10px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      background: #090e1c;
+      display: none;
+    }
+
+    .card.gameover .go-art {
+      display: block;
+    }
+
+    .card h1 {
+      font-size: clamp(1.4rem, 3.6vw, 1.9rem);
+      margin-bottom: 8px;
+      background: linear-gradient(120deg, #ffffff, #34d399, #38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .card.gameover h1 {
+      background: linear-gradient(120deg, #fda4af, #fb7185, #fbbf24);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: 1px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: clamp(0.82rem, 1.5vw, 0.92rem);
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    .summary {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .summary span {
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+    }
+
+    .help {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      color: var(--muted);
+      font-size: clamp(0.74rem, 1.1vw, 0.82rem);
+    }
+
+    kbd {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+    }
+
+    @media (max-width: 540px) {
+      .badge {
+        display: none;
+      }
+      .hud {
+        padding: 6px 10px;
+      }
+      .stats {
+        gap: 4px;
+      }
+      .pill {
+        padding: 2px 7px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="appRoot">
+    <div class="hud">
+      <div class="brand">
+        <span>SUMMIT ASCENT</span>
+        <span class="badge">RESPONSIF + FULLSCREEN</span>
+      </div>
+
+      <div class="stats">
+        <div class="pill alt">Tinggi: <span id="altTxt">0m</span></div>
+        <div class="pill pos">Rekor: <span id="bestTxt">0m</span></div>
+        <div class="pill water">Air: <span id="waterTxt">100%</span></div>
+        <div class="pill">Waktu: <span id="timeTxt">Pagi</span></div>
+        <div class="pill">Cuaca: <span id="weatherTxt">Cerah</span></div>
+        <div class="pill">Pos: <span id="cpTxt">0</span></div>
+      </div>
+
+      <div class="btns">
+        <button id="respawnBtn">Ke Pos</button>
+        <button id="pauseBtn">Pause</button>
+        <button id="fsBtn">Fullscreen</button>
+        <button id="sfxBtn">SFX: ON</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="climbCanvas"></canvas>
+
+      <div class="fs-hud">
+        <div class="fs-chip-row">
+          <div class="fs-chip alt">Tinggi: <span id="fsAlt">0m</span></div>
+          <div class="fs-chip water">Air: <span id="fsWater">100%</span></div>
+          <div class="fs-chip pos">Pos: <span id="fsCp">0</span></div>
+          <div class="fs-chip"><span id="fsTime">Pagi</span> &bull; <span id="fsWeather">Cerah</span></div>
+        </div>
+        <div class="fs-btn-row">
+          <button id="fsPauseBtn">Pause</button>
+          <button id="exitFsBtn">Keluar Fullscreen</button>
+        </div>
+      </div>
+
+      <div class="touch-pad" id="touchPad" aria-label="Kontrol Sentuh">
+        <div class="touch-group">
+          <button type="button" class="t-btn" id="leftBtn" aria-label="Kiri">&larr;</button>
+          <button type="button" class="t-btn" id="rightBtn" aria-label="Kanan">&rarr;</button>
+        </div>
+        <div class="touch-group">
+          <button type="button" class="t-btn dash" id="dashBtn" aria-label="Dash">DASH</button>
+          <button type="button" class="t-btn jump" id="jumpBtn" aria-label="Lompat">&uarr;</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <div class="card" id="cardBox">
+          <svg class="go-art" viewBox="0 0 280 112" xmlns="http://www.w3.org/2000/svg" aria-label="Ilustrasi Game Over">
+            <defs>
+              <linearGradient id="goSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1e1b4b" />
+                <stop offset="100%" stop-color="#4c0519" />
+              </linearGradient>
+            </defs>
+            <rect width="280" height="112" fill="url(#goSky)" />
+            <polygon points="0,112 58,48 112,112" fill="#0f172a" />
+            <polygon points="86,112 156,36 226,112" fill="#1e293b" />
+            <polygon points="175,112 232,56 280,112" fill="#090d16" />
+            <circle cx="140" cy="46" r="14" fill="#fb7185" opacity="0.25" />
+            <polygon points="140,34 151,54 129,54" fill="#fb7185" />
+            <rect x="138.5" y="41" width="3" height="7" rx="1.5" fill="#090d16" />
+            <circle cx="140" cy="51" r="1.6" fill="#090d16" />
+            <g transform="translate(140, 82) rotate(-28)">
+              <rect x="-6" y="0" width="12" height="11" rx="3" fill="#38bdf8" />
+              <circle cx="0" cy="-5" r="5.5" fill="#fde68a" />
+              <path d="M-5.5,-6 A5.5,5.5 0 0,1 5.5,-6 Z" fill="#f97316" />
+              <line x1="-2.5" y1="-4.5" x2="-0.5" y2="-2.5" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round" />
+              <line x1="-0.5" y1="-4.5" x2="-2.5" y2="-2.5" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round" />
+              <line x1="1.5" y1="-4.5" x2="3.5" y2="-2.5" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round" />
+              <line x1="3.5" y1="-4.5" x2="1.5" y2="-2.5" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round" />
+            </g>
+            <text x="140" y="105" text-anchor="middle" fill="#fda4af" font-family="system-ui, sans-serif" font-size="11" font-weight="800" letter-spacing="1.5">JATUH / TERKENA BATU</text>
+          </svg>
+
+          <h1 id="titleTxt">SUMMIT ASCENT</h1>
+          <p id="descTxt">
+            Daki gunung bersalju dengan awan dinamis, siklus <strong>Pagi, Siang, Sore, Malam</strong>, cuaca <strong>Cerah &amp; Hujan</strong>, papan <strong>MULAI &amp; POS 1, 2, 3...</strong>, serta <strong>isi ulang air di tiap Pos</strong>!
+          </p>
+          <div class="summary hidden" id="summaryBox"></div>
+          <button class="primary" id="playBtn">Mulai Mendaki</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="help">
+      <div>
+        Gerak: <kbd>A/D</kbd> / <kbd>←/→</kbd> &bull; Lompat (2x): <kbd>Spasi</kbd> / <kbd>W</kbd> &bull; Dash: <kbd>Shift</kbd> &bull; Fullscreen: <kbd>F</kbd>
+      </div>
+      <div>MULAI &rarr; POS 1 &rarr; POS 2 &rarr; POS 3... &bull; Mati = Rekor Ke-Reset</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("climbCanvas");
+      const ctx = canvas.getContext("2d");
+      const appRoot = document.getElementById("appRoot");
+      const stage = document.getElementById("stage");
+
+      const altTxt = document.getElementById("altTxt");
+      const bestTxt = document.getElementById("bestTxt");
+      const waterTxt = document.getElementById("waterTxt");
+      const timeTxt = document.getElementById("timeTxt");
+      const weatherTxt = document.getElementById("weatherTxt");
+      const cpTxt = document.getElementById("cpTxt");
+
+      const fsAlt = document.getElementById("fsAlt");
+      const fsWater = document.getElementById("fsWater");
+      const fsCp = document.getElementById("fsCp");
+      const fsTime = document.getElementById("fsTime");
+      const fsWeather = document.getElementById("fsWeather");
+
+      const overlay = document.getElementById("overlay");
+      const cardBox = document.getElementById("cardBox");
+      const titleTxt = document.getElementById("titleTxt");
+      const descTxt = document.getElementById("descTxt");
+      const summaryBox = document.getElementById("summaryBox");
+      const playBtn = document.getElementById("playBtn");
+      const respawnBtn = document.getElementById("respawnBtn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const fsPauseBtn = document.getElementById("fsPauseBtn");
+      const fsBtn = document.getElementById("fsBtn");
+      const exitFsBtn = document.getElementById("exitFsBtn");
+      const sfxBtn = document.getElementById("sfxBtn");
+
+      const leftBtn = document.getElementById("leftBtn");
+      const rightBtn = document.getElementById("rightBtn");
+      const jumpBtn = document.getElementById("jumpBtn");
+      const dashBtn = document.getElementById("dashBtn");
+
+      try { localStorage.removeItem("summit_ascent_best"); } catch (_) {}
+
+      let audioCtx = null;
+      let sfxOn = true;
+      function playSfx(freq = 500, dur = 0.08, type = "sine", toFreq = null) {
+        if (!sfxOn) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          const now = audioCtx.currentTime;
+          osc.frequency.setValueAtTime(freq, now);
+          if (toFreq) osc.frequency.exponentialRampToValueAtTime(toFreq, now + dur);
+
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (_) {}
+      }
+
+      let width = 1280;
+      let height = 720;
+      let mode = "menu";
+      let lastTime = performance.now();
+      let shake = 0;
+      let lightningFlash = 0;
+
+      let bestMeters = 0;
+      let maxMeters = 0;
+      let checkpointCount = 0;
+      let generatedPosNumber = 0;
+
+      let dayProgress = 0.16;
+      let isRaining = false;
+      let weatherTimer = 14;
+
+      const keys = new Set();
+
+      const player = {
+        x: 640,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        w: 24,
+        h: 34,
+        speed: 295,
+        jumpForce: -560,
+        jumpsLeft: 2,
+        onGround: false,
+        water: 100,
+        dashTimer: 0,
+        dashDir: 0,
+        respawnX: 640,
+        respawnY: 0,
+        facing: 1,
+        walkCycle: 0
+      };
+
+      let cameraY = 0;
+      let platforms = [];
+      let props = [];
+      let hazards = [];
+      let birds = [];
+      let clouds = [];
+      let raindrops = [];
+      let particles = [];
+      let floatTexts = [];
+      let highestGeneratedY = 0;
+      let lastCenterX = 640;
+      let nextCheckpointMeter = 120;
+      let rockSpawnTimer = 1.6;
+
+      bestTxt.textContent = "0m";
+
+      let pseudoFs = false;
+
+      function isFullActive() {
+        return Boolean(document.fullscreenElement) || pseudoFs;
+      }
+
+      function applyFsClass() {
+        const active = isFullActive();
+        appRoot.classList.toggle("is-fs", active);
+        fsBtn.textContent = active ? "Keluar FS" : "Fullscreen";
+        resize();
+      }
+
+      function toggleFullscreen() {
+        if (!isFullActive()) {
+          pseudoFs = true;
+          applyFsClass();
+          if (stage.requestFullscreen) {
+            stage.requestFullscreen().catch(() => {});
+          }
+        } else {
+          pseudoFs = false;
+          applyFsClass();
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+      }
+
+      function getStartSignX() {
+        return Math.max(70, Math.min(width - 70, width * 0.36));
+      }
+
+      function resize() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const prevW = width;
+        const prevH = height;
+        width = Math.max(280, rect.width);
+        height = Math.max(220, rect.height);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const scaleX = prevW > 0 ? width / prevW : 1;
+        platforms.forEach((p, idx) => {
+          if (idx === 0) {
+            p.y = height - 60;
+            p.w = width;
+            p.startSignX = getStartSignX();
+          } else {
+            p.x = Math.max(20, Math.min(width - p.w - 20, p.x * scaleX));
+            p.baseX = Math.max(20, Math.min(width - p.w - 20, p.baseX * scaleX));
+          }
+        });
+
+        player.x = Math.max(8, Math.min(width - player.w - 8, player.x * scaleX));
+        if (mode === "menu" && platforms.length > 0) {
+          player.y = platforms[0].y - player.h;
+          cameraY = player.y - height * 0.65;
+        }
+      }
+
+      function addBurst(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * 180;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: 2 + Math.random() * 2.5,
+            color,
+            life: 0.35 + Math.random() * 0.25,
+            maxLife: 0.6
+          });
+        }
+      }
+
+      function addFloat(x, y, text, color = "#22d3ee") {
+        floatTexts.push({ x, y, text, color, life: 0.95 });
+      }
+
+      function makePlatform(x, y, w, kind = "rock", label = "") {
+        const safeW = Math.min(w, Math.max(84, width - 48));
+        const safeX = Math.max(24, Math.min(width - safeW - 24, x));
+        return {
+          x: safeX,
+          y,
+          w: safeW,
+          h: 16,
+          kind,
+          label,
+          baseX: safeX,
+          moveAmp: kind === "moving" ? Math.min(48, Math.max(18, width * 0.06)) : 0,
+          moveSpd: 1.3 + Math.random() * 0.8,
+          phase: Math.random() * Math.PI * 2,
+          vx: 0,
+          crumbleTimer: 0,
+          broken: false,
+          claimed: false,
+          refillCooldown: 0
+        };
+      }
+
+      function populateBaseProps(baseY) {
+        const signX = getStartSignX();
+        const count = Math.max(8, Math.min(18, Math.floor(width / 75)));
+        for (let i = 0; i < count; i++) {
+          const px = 24 + (i / Math.max(1, count - 1)) * Math.max(80, width - 48);
+          if (Math.abs(px - signX) < 34) continue;
+          props.push({
+            kind: i % 3 === 0 ? "boulder" : "pine",
+            x: px + (Math.random() - 0.5) * 10,
+            y: baseY,
+            scale: width < 520 ? 0.58 + Math.random() * 0.25 : 0.72 + Math.random() * 0.45
+          });
+        }
+      }
+
+      function generateUpTo(targetY) {
+        while (highestGeneratedY > targetY) {
+          const stepY = 56 + Math.random() * 20;
+          const y = highestGeneratedY - stepY;
+          highestGeneratedY = y;
+
+          const metersHere = Math.max(0, Math.round((-y) / 14));
+          const isCheckpoint = metersHere >= nextCheckpointMeter;
+
+          if (isCheckpoint) {
+            generatedPosNumber += 1;
+            nextCheckpointMeter += 120;
+            const pw = Math.min(195, Math.max(130, width * 0.24));
+            const px = Math.max(30, Math.min(width - pw - 30, lastCenterX - pw * 0.5 + (Math.random() - 0.5) * 90));
+            lastCenterX = px + pw * 0.5;
+            platforms.push(makePlatform(px, y, pw, "checkpoint", `POS ${generatedPosNumber}`));
+            if (metersHere < 320) {
+              props.push({ kind: "pine", x: px + 18, y, scale: 0.65 });
+            }
+          } else {
+            const pw = Math.min(175, Math.max(92, (115 + Math.random() * 60) * Math.min(1, width / 640)));
+            const spread = Math.min(190, Math.max(70, width * 0.22));
+            const desiredCenter = lastCenterX + (Math.random() - 0.5) * spread;
+            const px = Math.max(24, Math.min(width - pw - 24, desiredCenter - pw * 0.5));
+            lastCenterX = px + pw * 0.5;
+
+            const roll = Math.random();
+            let kind = "rock";
+            if (metersHere > 50 && roll < 0.22) kind = "moving";
+            else if (metersHere > 80 && roll < 0.38) kind = "fragile";
+
+            const plat = makePlatform(px, y, pw, kind);
+            platforms.push(plat);
+
+            if (kind === "rock" && metersHere < 280 && pw > 110 && Math.random() < 0.42) {
+              props.push({
+                kind: "pine",
+                x: px + 16 + Math.random() * (pw - 32),
+                y,
+                scale: 0.52 + Math.random() * 0.25
+              });
+            }
+          }
+        }
+      }
+
+      function initBirds() {
+        birds = [];
+        for (let i = 0; i < 6; i++) {
+          birds.push({
+            x: Math.random() * width,
+            y: 75 + Math.random() * 170,
+            spd: 28 + Math.random() * 26,
+            wing: Math.random() * Math.PI * 2,
+            dir: Math.random() < 0.5 ? 1 : -1
+          });
+        }
+      }
+
+      function initClouds() {
+        clouds = [];
+        const cloudCount = width < 520 ? 5 : 8;
+        for (let i = 0; i < cloudCount; i++) {
+          clouds.push({
+            x: Math.random() * width,
+            y: 45 + Math.random() * 165,
+            scale: (width < 520 ? 0.5 : 0.65) + Math.random() * 0.65,
+            spd: 10 + Math.random() * 16,
+            layer: i % 2
+          });
+        }
+      }
+
+      function initRain() {
+        raindrops = [];
+        const dropCount = width < 520 ? 70 : 120;
+        for (let i = 0; i < dropCount; i++) {
+          raindrops.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            len: 10 + Math.random() * 10,
+            spd: 460 + Math.random() * 220
+          });
+        }
+      }
+
+      function resetWorld() {
+        platforms = [];
+        props = [];
+        hazards = [];
+        particles = [];
+        floatTexts = [];
+        shake = 0;
+        lightningFlash = 0;
+        maxMeters = 0;
+        bestMeters = 0;
+        checkpointCount = 0;
+        generatedPosNumber = 0;
+        nextCheckpointMeter = 120;
+        rockSpawnTimer = 1.6;
+        dayProgress = 0.16;
+        isRaining = false;
+        weatherTimer = 14;
+
+        const baseY = height - 60;
+        platforms.push({
+          x: 0,
+          y: baseY,
+          w: width,
+          h: 40,
+          kind: "rock",
+          label: "MULAI",
+          startSignX: getStartSignX(),
+          vx: 0,
+          broken: false,
+          refillCooldown: 0
+        });
+        populateBaseProps(baseY);
+        initBirds();
+        initClouds();
+        initRain();
+
+        highestGeneratedY = baseY;
+        lastCenterX = width * 0.5;
+        generateUpTo(baseY - 1400);
+
+        player.x = width * 0.5;
+        player.y = baseY - player.h;
+        player.vx = 0;
+        player.vy = 0;
+        player.jumpsLeft = 2;
+        player.water = 100;
+        player.dashTimer = 0;
+        player.respawnX = player.x;
+        player.respawnY = player.y;
+
+        cameraY = player.y - height * 0.65;
+        syncHud();
+      }
+
+      function refillWaterAtPos(x, y) {
+        const hadLowWater = player.water < 99;
+        player.water = 100;
+        if (hadLowWater) {
+          addBurst(x, y - 14, "#22d3ee", 16);
+          addFloat(x, y - 38, "AIR TERISI PENUH!", "#22d3ee");
+          playSfx(580, 0.12, "sine", 920);
+        }
+      }
+
+      function triggerGameOver(reasonText) {
+        if (mode === "gameover") return;
+        mode = "gameover";
+        const reachedMeters = maxMeters;
+        const reachedPos = checkpointCount;
+
+        bestMeters = 0;
+        maxMeters = 0;
+        checkpointCount = 0;
+        bestTxt.textContent = "0m";
+        altTxt.textContent = "0m";
+        cpTxt.textContent = "0";
+        fsAlt.textContent = "0m";
+        fsCp.textContent = "0";
+
+        shake = 11;
+        addBurst(player.x + player.w / 2, player.y + player.h / 2, "#fb7185", 22);
+        playSfx(260, 0.28, "sawtooth", 90);
+
+        cardBox.classList.add("gameover");
+        titleTxt.textContent = "GAME OVER";
+        descTxt.textContent = `${reasonText} Rekor di-reset ke 0m.`;
+        summaryBox.innerHTML = `
+          <span>Tinggi Ronde Ini: ${reachedMeters}m</span>
+          <span>Rekor Sekarang: 0m</span>
+          <span>Pos Terlewati: ${reachedPos}</span>
+        `;
+        summaryBox.classList.remove("hidden");
+        playBtn.textContent = "Main Lagi";
+        overlay.classList.remove("hidden");
+      }
+
+      function respawnAtCheckpoint() {
+        if (mode !== "playing") return;
+        player.x = player.respawnX;
+        player.y = player.respawnY - 6;
+        player.vx = 0;
+        player.vy = 0;
+        player.jumpsLeft = 2;
+        player.dashTimer = 0;
+        player.water = Math.max(player.water, 75);
+        addBurst(player.x + player.w / 2, player.y + player.h / 2, "#34d399", 16);
+        playSfx(520, 0.12, "triangle", 780);
+      }
+
+      function startClimb() {
+        resize();
+        resetWorld();
+        mode = "playing";
+        cardBox.classList.remove("gameover");
+        summaryBox.classList.add("hidden");
+        overlay.classList.add("hidden");
+        pauseBtn.textContent = "Pause";
+        fsPauseBtn.textContent = "Pause";
+        playSfx(460, 0.12, "triangle", 760);
+      }
+
+      function togglePause() {
+        if (mode === "playing") {
+          mode = "paused";
+          cardBox.classList.remove("gameover");
+          summaryBox.classList.add("hidden");
+          titleTxt.textContent = "PENDAKIAN DIJEDA";
+          descTxt.textContent = "Tekan Pause atau tombol di bawah untuk lanjut mendaki.";
+          playBtn.textContent = "Lanjutkan";
+          overlay.classList.remove("hidden");
+          pauseBtn.textContent = "Resume";
+          fsPauseBtn.textContent = "Resume";
+        } else if (mode === "paused") {
+          mode = "playing";
+          overlay.classList.add("hidden");
+          pauseBtn.textContent = "Pause";
+          fsPauseBtn.textContent = "Pause";
+          lastTime = performance.now();
+        }
+      }
+
+      function getTimeLabel() {
+        if (dayProgress < 0.25) return "Pagi";
+        if (dayProgress < 0.55) return "Siang";
+        if (dayProgress < 0.75) return "Sore";
+        return "Malam";
+      }
+
+      function jump() {
+        if (mode !== "playing") return;
+        const cost = player.water > 0 ? 2.5 : 0;
+        if (player.jumpsLeft > 0) {
+          const isDouble = player.jumpsLeft === 1 && !player.onGround;
+          const boost = player.water > 0 ? 1 : 0.84;
+          player.water = Math.max(0, player.water - cost);
+          player.vy = (isDouble ? player.jumpForce * 0.94 : player.jumpForce) * boost;
+          player.jumpsLeft -= 1;
+          player.onGround = false;
+          addBurst(player.x + player.w / 2, player.y + player.h, isDouble ? "#34d399" : "#38bdf8", 8);
+          playSfx(isDouble ? 620 : 420, 0.09, "sine", isDouble ? 940 : 660);
+        }
+      }
+
+      function dash() {
+        if (mode !== "playing") return;
+        if (player.water < 15 || player.dashTimer > 0) return;
+
+        let dir = player.facing;
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) dir = -1;
+        if (keys.has("KeyD") || keys.has("ArrowRight")) dir = 1;
+
+        player.water = Math.max(0, player.water - 15);
+        player.dashTimer = 0.15;
+        player.dashDir = dir;
+        player.vy = Math.min(player.vy, -140);
+        addBurst(player.x + player.w / 2, player.y + player.h / 2, "#38bdf8", 14);
+        playSfx(320, 0.1, "sawtooth", 840);
+      }
+
+      function syncHud() {
+        const startY = height - 60 - player.h;
+        const curMeters = Math.max(0, Math.round((startY - player.y) / 14));
+        if (curMeters > maxMeters) {
+          maxMeters = curMeters;
+          if (maxMeters > bestMeters) {
+            bestMeters = maxMeters;
+          }
+        }
+        const tLabel = getTimeLabel();
+        const wLabel = isRaining ? "Hujan" : "Cerah";
+        const wPct = `${Math.round(player.water)}%`;
+
+        altTxt.textContent = `${curMeters}m`;
+        bestTxt.textContent = `${bestMeters}m`;
+        waterTxt.textContent = wPct;
+        timeTxt.textContent = tLabel;
+        weatherTxt.textContent = wLabel;
+        cpTxt.textContent = `${checkpointCount}`;
+
+        fsAlt.textContent = `${curMeters}m`;
+        fsWater.textContent = wPct;
+        fsCp.textContent = `${checkpointCount}`;
+        fsTime.textContent = tLabel;
+        fsWeather.textContent = wLabel;
+      }
+
+      function update(dt, nowSec) {
+        clouds.forEach((c) => {
+          c.x += c.spd * dt;
+          if (c.x > width + 110) c.x = -110;
+        });
+
+        birds.forEach((b) => {
+          b.x += b.spd * b.dir * dt;
+          b.wing += dt * 9;
+          if (b.x > width + 30) b.x = -30;
+          if (b.x < -30) b.x = width + 30;
+        });
+
+        if (lightningFlash > 0) {
+          lightningFlash = Math.max(0, lightningFlash - dt * 3.5);
+        }
+
+        if (isRaining) {
+          if (Math.random() < dt * 0.22) {
+            lightningFlash = 0.35;
+          }
+          raindrops.forEach((rd) => {
+            rd.x -= rd.spd * 0.22 * dt;
+            rd.y += rd.spd * dt;
+            if (rd.y > height || rd.x < -20) {
+              rd.x = Math.random() * (width + 80);
+              rd.y = -20;
+            }
+          });
+        }
+
+        if (mode !== "playing") return;
+
+        dayProgress = (dayProgress + dt / 64) % 1;
+        weatherTimer -= dt;
+        if (weatherTimer <= 0) {
+          isRaining = !isRaining;
+          weatherTimer = isRaining ? 10 + Math.random() * 6 : 14 + Math.random() * 8;
+          addFloat(player.x + player.w / 2, player.y - 26, isRaining ? "HUJAN TURUN!" : "CUACA CERAH", isRaining ? "#38bdf8" : "#fbbf24");
+        }
+
+        const drainRate = isRaining ? 1.1 : 2.1;
+        player.water = Math.max(0, player.water - drainRate * dt);
+        if (shake > 0) shake = Math.max(0, shake - dt * 24);
+
+        let move = 0;
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) move -= 1;
+        if (keys.has("KeyD") || keys.has("ArrowRight")) move += 1;
+
+        const speedFactor = player.water > 0 ? 1 : 0.78;
+        if (player.dashTimer > 0) {
+          player.dashTimer -= dt;
+          player.vx = player.dashDir * 640;
+        } else {
+          if (move !== 0) player.facing = move;
+          player.vx = move * player.speed * speedFactor;
+        }
+
+        if (move !== 0 && player.onGround) {
+          player.walkCycle += dt * 13;
+        } else {
+          player.walkCycle = 0;
+        }
+
+        const prevY = player.y;
+        player.x += player.vx * dt;
+        player.x = Math.max(8, Math.min(width - player.w - 8, player.x));
+
+        player.vy += 1260 * dt;
+        player.y += player.vy * dt;
+
+        platforms.forEach((p) => {
+          p.vx = 0;
+          if (p.refillCooldown > 0) p.refillCooldown = Math.max(0, p.refillCooldown - dt);
+          if (p.kind === "moving" && !p.broken) {
+            const nextX = p.baseX + Math.sin(nowSec * p.moveSpd + p.phase) * p.moveAmp;
+            p.vx = (nextX - p.x) / Math.max(0.001, dt);
+            p.x = nextX;
+          }
+          if (p.kind === "fragile" && p.crumbleTimer > 0 && !p.broken) {
+            p.crumbleTimer -= dt;
+            if (p.crumbleTimer <= 0) {
+              p.broken = true;
+              addBurst(p.x + p.w / 2, p.y + p.h / 2, "#fb7185", 12);
+              playSfx(180, 0.12, "square", 95);
+            }
+          }
+        });
+
+        player.onGround = false;
+        if (player.vy >= 0) {
+          for (const p of platforms) {
+            if (p.broken) continue;
+            const withinX = player.x + player.w > p.x + 2 && player.x < p.x + p.w - 2;
+            const crossedTop = prevY + player.h <= p.y + 9 && player.y + player.h >= p.y;
+            if (withinX && crossedTop) {
+              player.y = p.y - player.h;
+              player.vy = 0;
+              player.jumpsLeft = 2;
+              player.onGround = true;
+              if (p.vx) {
+                player.x = Math.max(8, Math.min(width - player.w - 8, player.x + p.vx * dt));
+              }
+
+              if (p.kind === "fragile" && p.crumbleTimer === 0) {
+                p.crumbleTimer = 0.65;
+              }
+
+              if (p.kind === "checkpoint") {
+                if (!p.claimed) {
+                  p.claimed = true;
+                  checkpointCount += 1;
+                  player.respawnX = p.x + p.w / 2 - player.w / 2;
+                  player.respawnY = p.y - player.h;
+                  addFloat(p.x + p.w / 2, p.y - 46, `${p.label} TERCAPAI!`, "#34d399");
+                  playSfx(660, 0.14, "triangle", 1040);
+                }
+                if (p.refillCooldown <= 0) {
+                  p.refillCooldown = 1.2;
+                  refillWaterAtPos(p.x + p.w / 2, p.y);
+                }
+              }
+              break;
+            }
+          }
+        }
+
+        rockSpawnTimer -= dt;
+        if (rockSpawnTimer <= 0 && maxMeters >= 45) {
+          rockSpawnTimer = Math.max(1.3, 2.7 - maxMeters * 0.0025);
+          hazards.push({
+            x: 32 + Math.random() * Math.max(40, width - 64),
+            y: cameraY - 24,
+            r: 10,
+            vy: 175 + Math.random() * 80
+          });
+        }
+
+        for (let i = hazards.length - 1; i >= 0; i--) {
+          const hz = hazards[i];
+          hz.y += hz.vy * dt;
+          if (hz.y > cameraY + height + 50) {
+            hazards.splice(i, 1);
+            continue;
+          }
+          const cx = player.x + player.w / 2;
+          const cy = player.y + player.h / 2;
+          if (Math.hypot(cx - hz.x, cy - hz.y) < hz.r + 12) {
+            hazards.splice(i, 1);
+            triggerGameOver("Kamu terkena batu jatuh di jalur pendakian.");
+            return;
+          }
+        }
+
+        if (player.y > cameraY + height + 90) {
+          triggerGameOver("Kamu jatuh terlalu jauh dari pijakan.");
+          return;
+        }
+
+        const desiredCamY = player.y - height * 0.58;
+        if (desiredCamY < cameraY) {
+          cameraY += (desiredCamY - cameraY) * Math.min(1, dt * 7.5);
+        }
+
+        generateUpTo(cameraY - 900);
+        platforms = platforms.filter((p) => p.y < cameraY + height + 220);
+        props = props.filter((pr) => pr.y < cameraY + height + 220);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+          const ft = floatTexts[i];
+          ft.y -= 32 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatTexts.splice(i, 1);
+        }
+
+        syncHud();
+      }
+
+      function drawCloud(c, color) {
+        ctx.save();
+        ctx.translate(c.x, c.y - cameraY * (c.layer === 0 ? 0.04 : 0.08));
+        ctx.scale(c.scale, c.scale);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(-22, 4, 16, 0, Math.PI * 2);
+        ctx.arc(-4, -4, 22, 0, Math.PI * 2);
+        ctx.arc(18, 2, 17, 0, Math.PI * 2);
+        ctx.arc(34, 8, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawSnowyMountainLayer(baseScreenY, peakHeight, step, rockColor, snowColor, parallax, seed, withSnow) {
+        ctx.save();
+        const scroll = (-cameraY * parallax) % (step * 8);
+        const pts = [];
+        for (let sx = -step * 2; sx <= width + step * 2; sx += step) {
+          const idx = Math.floor((sx + scroll) / step);
+          const n = Math.abs(Math.sin(idx * 12.9898 + seed) * 43758.5453) % 1;
+          pts.push({ x: sx, y: baseScreenY - n * peakHeight });
+        }
+
+        ctx.fillStyle = rockColor;
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        pts.forEach((p) => ctx.lineTo(p.x, p.y));
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fill();
+
+        if (withSnow) {
+          ctx.fillStyle = snowColor;
+          for (let i = 1; i < pts.length - 1; i++) {
+            const cur = pts[i];
+            const prev = pts[i - 1];
+            const next = pts[i + 1];
+            if (cur.y < prev.y - 18 && cur.y < next.y - 18) {
+              const capH = Math.min(28, (Math.min(prev.y, next.y) - cur.y) * 0.48);
+              ctx.beginPath();
+              ctx.moveTo(cur.x, cur.y);
+              ctx.lineTo(cur.x - step * 0.34, cur.y + capH);
+              ctx.lineTo(cur.x - step * 0.1, cur.y + capH * 0.72);
+              ctx.lineTo(cur.x, cur.y + capH * 1.05);
+              ctx.lineTo(cur.x + step * 0.12, cur.y + capH * 0.75);
+              ctx.lineTo(cur.x + step * 0.34, cur.y + capH);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawSkyAndCelestial() {
+        const sky = ctx.createLinearGradient(0, 0, 0, height);
+        if (isRaining) {
+          sky.addColorStop(0, "#0f172a");
+          sky.addColorStop(0.55, "#1e293b");
+          sky.addColorStop(1, "#334155");
+        } else if (dayProgress < 0.25) {
+          sky.addColorStop(0, "#1e3a8a");
+          sky.addColorStop(0.5, "#0ea5e9");
+          sky.addColorStop(1, "#fde68a");
+        } else if (dayProgress < 0.55) {
+          sky.addColorStop(0, "#0369a1");
+          sky.addColorStop(0.55, "#38bdf8");
+          sky.addColorStop(1, "#e0f2fe");
+        } else if (dayProgress < 0.75) {
+          sky.addColorStop(0, "#1e1b4b");
+          sky.addColorStop(0.5, "#be185d");
+          sky.addColorStop(1, "#fb923c");
+        } else {
+          sky.addColorStop(0, "#020617");
+          sky.addColorStop(0.6, "#0f172a");
+          sky.addColorStop(1, "#1e293b");
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, height);
+
+        const nightFactor = dayProgress >= 0.68 ? Math.min(1, (dayProgress - 0.68) / 0.12) : 0;
+        if (nightFactor > 0.05 && !isRaining) {
+          ctx.fillStyle = `rgba(255,255,255,${(nightFactor * 0.85).toFixed(2)})`;
+          for (let i = 0; i < 48; i++) {
+            const sx = (i * 197) % Math.max(100, Math.floor(width));
+            const sy = ((i * 89) - cameraY * 0.05) % Math.max(100, Math.floor(height * 0.65));
+            ctx.fillRect(sx, sy, i % 4 === 0 ? 2.2 : 1.4, i % 4 === 0 ? 2.2 : 1.4);
+          }
+        }
+
+        const arcX = width * (0.15 + ((dayProgress * 1.4) % 0.7));
+        const arcY = height * (0.34 - Math.sin(((dayProgress * 1.4) % 0.7) * Math.PI) * 0.22);
+
+        if (!isRaining && dayProgress < 0.75) {
+          ctx.save();
+          const sunGlow = ctx.createRadialGradient(arcX, arcY, 8, arcX, arcY, 72);
+          sunGlow.addColorStop(0, dayProgress < 0.55 ? "rgba(254, 240, 138, 0.95)" : "rgba(251, 146, 60, 0.95)");
+          sunGlow.addColorStop(0.45, dayProgress < 0.55 ? "rgba(250, 204, 21, 0.28)" : "rgba(249, 115, 22, 0.28)");
+          sunGlow.addColorStop(1, "rgba(250, 204, 21, 0)");
+          ctx.fillStyle = sunGlow;
+          ctx.beginPath();
+          ctx.arc(arcX, arcY, 72, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = dayProgress < 0.55 ? "#fde047" : "#fb923c";
+          ctx.beginPath();
+          ctx.arc(arcX, arcY, 25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (!isRaining && dayProgress >= 0.75) {
+          ctx.save();
+          ctx.fillStyle = "#f1f5f9";
+          ctx.shadowColor = "#cbd5e1";
+          ctx.shadowBlur = 22;
+          ctx.beginPath();
+          ctx.arc(arcX, arcY, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const cloudColor = isRaining
+          ? "rgba(71, 85, 105, 0.62)"
+          : dayProgress >= 0.75
+            ? "rgba(51, 65, 85, 0.42)"
+            : dayProgress >= 0.55
+              ? "rgba(254, 215, 170, 0.58)"
+              : "rgba(255, 255, 255, 0.72)";
+
+        clouds.forEach((c) => drawCloud(c, cloudColor));
+
+        birds.forEach((b) => {
+          const flap = Math.sin(b.wing) * 4;
+          ctx.save();
+          ctx.strokeStyle = dayProgress >= 0.75 ? "rgba(226,232,240,0.35)" : "rgba(15,23,42,0.45)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(b.x - 6, b.y + flap);
+          ctx.quadraticCurveTo(b.x - 2, b.y - 3, b.x, b.y);
+          ctx.quadraticCurveTo(b.x + 2, b.y - 3, b.x + 6, b.y + flap);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        drawSnowyMountainLayer(
+          height * 0.7,
+          Math.min(155, height * 0.22),
+          105,
+          "rgba(30, 58, 95, 0.68)",
+          "rgba(241, 245, 249, 0.85)",
+          0.12,
+          1.1,
+          true
+        );
+        drawSnowyMountainLayer(
+          height * 0.83,
+          Math.min(150, height * 0.21),
+          82,
+          "rgba(15, 34, 56, 0.84)",
+          "rgba(226, 232, 240, 0.72)",
+          0.24,
+          2.7,
+          true
+        );
+        drawSnowyMountainLayer(
+          height * 0.95,
+          Math.min(110, height * 0.16),
+          68,
+          "rgba(9, 14, 26, 0.94)",
+          "rgba(148, 163, 184, 0.35)",
+          0.4,
+          4.3,
+          false
+        );
+
+        if (lightningFlash > 0) {
+          ctx.fillStyle = `rgba(224, 242, 254, ${lightningFlash.toFixed(2)})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+      }
+
+      function drawBaseCliffDetails(plat) {
+        const topY = plat.y;
+        const depthH = Math.max(110, height - topY + 40);
+
+        ctx.save();
+        const soilGrad = ctx.createLinearGradient(0, topY, 0, topY + depthH);
+        soilGrad.addColorStop(0, "#1e293b");
+        soilGrad.addColorStop(0.35, "#0f172a");
+        soilGrad.addColorStop(1, "#050914");
+        ctx.fillStyle = soilGrad;
+        ctx.fillRect(0, topY + 6, width, depthH);
+
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(0, topY, width, 6);
+
+        const step = 76;
+        for (let sx = 24; sx < width; sx += step) {
+          const seed = Math.abs(Math.sin(sx * 19.37) * 1000) % 1;
+          const ry = topY + 24 + seed * 42;
+          ctx.fillStyle = seed > 0.5 ? "#334155" : "#1e293b";
+          ctx.beginPath();
+          ctx.ellipse(sx, ry, 14 + seed * 10, 8 + seed * 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#15803d";
+          ctx.beginPath();
+          ctx.arc(sx + 18, topY + 14, 7, Math.PI, 0);
+          ctx.arc(sx + 26, topY + 15, 5.5, Math.PI, 0);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawSignboard(x, groundY, text, bgColor, textColor = "#061018") {
+        ctx.save();
+        ctx.font = "800 11px system-ui, sans-serif";
+        const padX = 10;
+        const tw = ctx.measureText(text).width;
+        const bw = tw + padX * 2;
+        const bh = 20;
+        const topY = groundY - 46;
+        const clampedX = Math.max(bw / 2 + 8, Math.min(width - bw / 2 - 8, x));
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(clampedX - 2, topY + bh, 4, groundY - (topY + bh));
+
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.roundRect(clampedX - bw / 2, topY, bw, bh, 6);
+        ctx.fill();
+
+        ctx.fillStyle = textColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, clampedX, topY + bh / 2 + 0.5);
+        ctx.restore();
+      }
+
+      function drawPineTree(x, groundY, scale) {
+        ctx.save();
+        ctx.translate(x, groundY);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = "#5c3a21";
+        ctx.fillRect(-4, -14, 8, 14);
+        const tiers = [
+          { y: -12, w: 22, h: 18, c: "#15803d" },
+          { y: -23, w: 17, h: 16, c: "#16a34a" },
+          { y: -33, w: 12, h: 14, c: "#22c55e" }
+        ];
+        tiers.forEach((tr) => {
+          ctx.fillStyle = tr.c;
+          ctx.beginPath();
+          ctx.moveTo(0, tr.y - tr.h);
+          ctx.lineTo(-tr.w, tr.y);
+          ctx.lineTo(tr.w, tr.y);
+          ctx.closePath();
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      function drawBoulder(x, groundY, scale) {
+        ctx.save();
+        ctx.translate(x, groundY);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = "#64748b";
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(-10, -11);
+        ctx.lineTo(2, -14);
+        ctx.lineTo(13, -8);
+        ctx.lineTo(15, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawWaterStation(x, groundY) {
+        ctx.save();
+        ctx.translate(x, groundY);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(-10, -20, 20, 20);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(-8, -17, 16, 12);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(-2, -26, 4, 6);
+        ctx.fillStyle = "#22d3ee";
+        ctx.font = "700 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("AIR", 0, -29);
+        ctx.restore();
+      }
+
+      function drawClimber() {
+        const swing = Math.sin(player.walkCycle) * 5;
+        const cx = player.x + player.w * 0.5;
+        const footY = player.y + player.h;
+
+        ctx.save();
+        if (player.dashTimer > 0) {
+          ctx.shadowColor = "#c084fc";
+          ctx.shadowBlur = 16;
+        }
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx - 4, footY - 10);
+        ctx.lineTo(cx - 4 + swing, footY);
+        ctx.moveTo(cx + 4, footY - 10);
+        ctx.lineTo(cx + 4 - swing, footY);
+        ctx.stroke();
+
+        ctx.fillStyle = player.dashTimer > 0 ? "#c084fc" : "#38bdf8";
+        ctx.beginPath();
+        ctx.roundRect(player.x + 4, player.y + 11, player.w - 8, 13, 4);
+        ctx.fill();
+
+        ctx.fillStyle = "#fde68a";
+        ctx.beginPath();
+        ctx.arc(cx, player.y + 6.5, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(cx, player.y + 5, 6.8, Math.PI, 0);
+        ctx.fill();
+
+        ctx.fillStyle = "#0f172a";
+        const eyeOffset = player.facing > 0 ? 2.5 : -3.5;
+        ctx.fillRect(cx + eyeOffset, player.y + 5.5, 2, 2.5);
+
+        ctx.restore();
+      }
+
+      function draw() {
+        ctx.save();
+        if (shake > 0) {
+          ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        }
+
+        drawSkyAndCelestial();
+
+        ctx.save();
+        ctx.translate(0, -cameraY);
+
+        props.forEach((pr) => {
+          if (pr.kind === "pine") drawPineTree(pr.x, pr.y, pr.scale);
+          else drawBoulder(pr.x, pr.y, pr.scale);
+        });
+
+        platforms.forEach((p) => {
+          if (p.broken) return;
+          ctx.save();
+          if (p.label === "MULAI") {
+            drawBaseCliffDetails(p);
+            drawSignboard(p.startSignX || getStartSignX(), p.y, "MULAI", "#38bdf8");
+          }
+
+          if (p.kind === "checkpoint") {
+            ctx.fillStyle = p.claimed ? "#10b981" : "#38bdf8";
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+
+            drawWaterStation(p.x + p.w - 24, p.y);
+            drawSignboard(
+              p.x + 32,
+              p.y,
+              p.label,
+              p.claimed ? "#34d399" : "#fbbf24"
+            );
+          } else if (p.kind === "moving") {
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+          } else if (p.kind === "fragile") {
+            const jitter = p.crumbleTimer > 0 ? (Math.random() - 0.5) * 4 : 0;
+            ctx.fillStyle = p.crumbleTimer > 0 ? "#fb7185" : "#f59e0b";
+            ctx.fillRect(p.x + jitter, p.y, p.w, p.h);
+          } else if (p.label !== "MULAI") {
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = "#22c55e";
+            ctx.fillRect(p.x, p.y, p.w, 4);
+          }
+          ctx.restore();
+        });
+
+        hazards.forEach((hz) => {
+          ctx.save();
+          ctx.fillStyle = "#fb7185";
+          ctx.shadowColor = "#fb7185";
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        drawClimber();
+
+        particles.forEach((pt) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        floatTexts.forEach((ft) => {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, ft.life * 1.3);
+          ctx.fillStyle = ft.color;
+          ctx.font = "800 13px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        });
+
+        ctx.restore();
+
+        if (isRaining) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(186, 230, 253, 0.48)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          raindrops.forEach((rd) => {
+            ctx.moveTo(rd.x, rd.y);
+            ctx.lineTo(rd.x - rd.len * 0.22, rd.y + rd.len);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt, now / 1000);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function bindHoldButton(btn, code) {
+        const press = (e) => {
+          e.preventDefault();
+          keys.add(code);
+        };
+        const release = (e) => {
+          e.preventDefault();
+          keys.delete(code);
+        };
+        btn.addEventListener("pointerdown", press);
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointerleave", release);
+        btn.addEventListener("pointercancel", release);
+      }
+
+      bindHoldButton(leftBtn, "ArrowLeft");
+      bindHoldButton(rightBtn, "ArrowRight");
+
+      jumpBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (mode === "menu") startClimb();
+        else jump();
+      });
+
+      dashBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        dash();
+      });
+
+      window.addEventListener("resize", resize);
+      document.addEventListener("fullscreenchange", () => {
+        pseudoFs = Boolean(document.fullscreenElement);
+        applyFsClass();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        keys.add(e.code);
+        if (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") {
+          if (mode === "menu") startClimb();
+          else jump();
+        } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+          dash();
+        } else if (e.code === "KeyR") {
+          respawnAtCheckpoint();
+        } else if (e.code === "KeyP") {
+          togglePause();
+        } else if (e.code === "KeyF") {
+          toggleFullscreen();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+      playBtn.addEventListener("click", startClimb);
+      respawnBtn.addEventListener("click", respawnAtCheckpoint);
+      pauseBtn.addEventListener("click", togglePause);
+      fsPauseBtn.addEventListener("click", togglePause);
+      fsBtn.addEventListener("click", toggleFullscreen);
+      exitFsBtn.addEventListener("click", toggleFullscreen);
+      sfxBtn.addEventListener("click", () => {
+        sfxOn = !sfxOn;
+        sfxBtn.textContent = `SFX: ${sfxOn ? "ON" : "OFF"}`;
+      });
+
+      resize();
+      resetWorld();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
